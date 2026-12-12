@@ -26,6 +26,7 @@ make deploy
 
 - `make deploy`: Run full provisioning and deployment pipeline.
 - `make services`: Deploy or update Docker Compose service stacks.
+- `make update`: Pull safe Docker image updates, redeploy services, and prune unused images.
 - `make decrypt`: Decrypt `.enc` files into plain text for editing.
 - `make encrypt`: Encrypt modified plain text files and wipe local plain text.
 - `make destroy`: Destroy the LXC container on Proxmox.

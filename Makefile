@@ -1,4 +1,4 @@
-.PHONY: deploy infra ping provision services destroy help encrypt decrypt clean-secrets
+.PHONY: deploy infra ping provision services update destroy help encrypt decrypt clean-secrets
 
 .DEFAULT_GOAL := help
 
@@ -25,7 +25,7 @@ infra: ## Provision LXC container with Terraform
 ping: ## Wait until the container SSH service is ready
 	@echo "==> [2/4] Waiting for SSH service to become ready..."
 	@cd $(ANS_DIR) && \
-	until ansible docker_nodes -m ping > /dev/null 2>&1; do \
+	until ansible docker_nodes -i inventory.ini -m ping > /dev/null 2>&1; do \
 		printf "."; \
 		sleep 2; \
 	done
@@ -33,11 +33,16 @@ ping: ## Wait until the container SSH service is ready
 
 provision: ## Install Docker CE via Ansible
 	@echo "==> [3/4] Installing Docker CE via Ansible..."
-	cd $(ANS_DIR) && ansible-playbook docker.yml
+	cd $(ANS_DIR) && ansible-playbook -i inventory.ini docker.yml
 
 services: ## Deploy Docker Compose services via Ansible
 	@echo "==> [4/4] Deploying Docker Compose services..."
-	cd $(ANS_DIR) && ansible-playbook services.yml
+	cd $(ANS_DIR) && ansible-playbook -i inventory.ini services.yml
+
+update: decrypt ## Pull safe Docker image updates, redeploy services, and prune unused images
+	@echo "==> Updating Docker images safely..."
+	cd $(ANS_DIR) && ansible-playbook -i inventory.ini update.yml
+	@$(MAKE) clean-secrets
 
 ##@ Secrets Management (SOPS)
 encrypt: ## Encrypt plain text secrets into .enc files and wipe plain text

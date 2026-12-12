@@ -1,0 +1,48 @@
+---
+- name: Pull safe Docker image updates
+  hosts: docker_nodes
+  become: true
+  vars:
+    safe_pull_services:
+      - portainer
+      - caddy
+      - cloudflared
+      - mediacenter
+      - immich
+      - odoo
+      - homeassistant
+      - homepage
+      - minecraft
+
+  tasks:
+    - name: Pull updated images for standard services
+      ansible.builtin.command: docker compose pull --ignore-buildable
+      args:
+        chdir: "/opt/services/{{ item }}"
+      loop: "{{ safe_pull_services }}"
+      register: pull_output
+      changed_when: "'Pulled' in pull_output.stdout or 'Downloaded' in pull_output.stderr"
+
+    - name: Pull safe images for Paperless stack (excluding paperless-ai and local build)
+      ansible.builtin.command: docker compose pull paperless-broker paperless-db paperless
+      args:
+        chdir: /opt/services/paperless
+      register: paperless_pull_output
+      changed_when: "'Pulled' in paperless_pull_output.stdout or 'Downloaded' in paperless_pull_output.stderr"
+
+- name: Redeploy services with updated images
+  ansible.builtin.import_playbook: services.yml
+
+- name: Clean up unused Docker images
+  hosts: docker_nodes
+  become: true
+
+  tasks:
+    - name: Prune unused Docker images
+      ansible.builtin.command: docker image prune -a -f
+      register: prune_output
+      changed_when: "'Total reclaimed space: 0B' not in prune_output.stdout"
+
+    - name: Show reclaimed space
+      ansible.builtin.debug:
+        var: prune_output.stdout_lines
